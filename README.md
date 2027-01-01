@@ -15,7 +15,9 @@ Der Aufbau der Picnic-Seiten ist der Bibliothek [picnic-api](https://www.npmjs.c
 | --- | --- |
 | `picnic_rezepte.liste` | Rezepte mit Herz anzeigen |
 | `picnic_rezepte.rezept` | Ein Rezept mit Zutaten und Schritten lesen |
-| `picnic_rezepte.uebertragen` | Ein Rezept in Mealie anlegen oder mit einem vorhandenen verknüpfen |
+| `picnic_rezepte.uebertragen` | Ein Rezept in Mealie anlegen oder mit einem vorhandenen verknüpfen. Mit `aktualisieren: true` wird ein schon übertragenes Rezept neu geschrieben |
 | `picnic_rezepte.in_warenkorb` | Zutaten eines Rezepts in den Warenkorb legen |
 | `picnic_rezepte.aus_warenkorb` | Rezept wieder aus dem Warenkorb nehmen |
 | `picnic_rezepte.seite` | Rohdaten einer Picnic-Seite, nur zur Fehlersuche |
+
+Optional: Ein Zahlen-Helfer `input_number.picnic_portionen` legt fest, für wie viele Portionen Rezepte übertragen und eingekauft werden. Ohne ihn gelten beim Übertragen die Portionen des Originals und beim Einkaufen die Haushaltsgröße aus dem Picnic-Konto.

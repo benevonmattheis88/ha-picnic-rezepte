@@ -29,6 +29,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 # Am 2027-01-01 mit deutschem Konto geprüft: nur der Server .de liefert Rezeptfotos, .nl antwortet mit 403.
 BILD = "https://storefront-prod.de.picnicinternational.com/static/images/{}/1250x1250.png"
 KATEGORIE = "abstimm"
+PORTIONEN = "input_number.picnic_portionen"
 
 
 def _client(hass: HomeAssistant, domain: str) -> Any:
@@ -93,7 +94,27 @@ class Rezepte:
         self.links[recipe_id] = mealie_id
         await self.store.async_save(self.links)
 
-    async def transfer(self, recipe_id: str, mealie_id: str | None) -> dict:
+    def portions(self) -> int | None:
+        """Wunschportionen aus dem optionalen Helfer input_number.picnic_portionen."""
+        state = self.hass.states.get(PORTIONEN)
+        try:
+            return int(float(state.state)) if state else None
+        except ValueError:  # unknown oder unavailable
+            return None
+
+    async def _recipe_for_mealie(self, recipe_id: str, portions: int | None) -> dict:
+        """Rezept für die Wunschportionen, sonst für die Portionen des Originals.
+
+        Ohne Vorgabe rechnet Picnic auf die Haushaltsgröße um, das gibt krumme Mengen (0,63 Bund).
+        """
+        data = await self.recipe(recipe_id, portions)
+        if not portions and data["standard_portionen"] and data["portionen"] != data["standard_portionen"]:
+            data = await self.recipe(recipe_id, data["standard_portionen"])
+        return data
+
+    async def transfer(
+        self, recipe_id: str, mealie_id: str | None, portions: int | None = None, refresh: bool = False
+    ) -> dict:
         """Legt ein Rezept an. Gibt es den Namen schon, wird nur verknüpft."""
         existing = await self._mealie_recipes()
         ids = {r.recipe_id for r in existing}
@@ -105,16 +126,18 @@ class Rezepte:
         if self.links.get(recipe_id) in ids:
             vorhanden = next(r for r in existing if r.recipe_id == self.links[recipe_id])
             antwort = {"ergebnis": "schon_da", "mealie_id": vorhanden.recipe_id}
+            if not refresh and vorhanden.image:
+                return antwort
+            client = _client(self.hass, "mealie")
+            data = await self._recipe_for_mealie(recipe_id, portions)
+            if refresh:
+                await self._refresh(client, vorhanden.slug, data)
+                antwort |= {"ergebnis": "aktualisiert", "portionen": data["portionen"]}
             if not vorhanden.image:  # Foto nachholen, falls es beim Anlegen nicht klappte
-                data = await self.recipe(recipe_id)
-                client = _client(self.hass, "mealie")
                 antwort["bild"] = await self._image(client, vorhanden.slug, data["bild"])
             return antwort
 
-        data = await self.recipe(recipe_id)
-        # Picnic rechnet auf die Haushaltsgröße um (0,63 Bund). Für Mealie glatte Mengen nehmen.
-        if data["standard_portionen"] and data["portionen"] != data["standard_portionen"]:
-            data = await self.recipe(recipe_id, data["standard_portionen"])
+        data = await self._recipe_for_mealie(recipe_id, portions)
         name = parser.normalize(data["name"])
         if same := next((r for r in existing if parser.normalize(r.name) == name), None):
             await self.link(recipe_id, same.recipe_id)
@@ -132,6 +155,15 @@ class Rezepte:
         await self.link(recipe_id, new.recipe_id)
         bild = await self._image(client, new.slug, data["bild"])
         return {"ergebnis": "angelegt", "mealie_id": new.recipe_id, "slug": new.slug, "bild": bild}
+
+    async def _refresh(self, client: Any, slug: str, data: dict) -> None:
+        """Überschreibt nur Rezepte, die diese Integration selbst angelegt hat."""
+        raw = json.loads(await client._get(f"api/recipes/{slug}"))  # noqa: SLF001
+        if (raw.get("extras") or {}).get("picnic_id") != data["id"]:
+            raise ServiceValidationError("Dieses Rezept wurde von Hand angelegt und bleibt unverändert")
+        if not data["zutaten"] or not data["schritte"]:
+            raise HomeAssistantError(f"„{data['name']}“ ist unvollständig lesbar, nichts geändert")
+        await self._fill(client, slug, data)
 
     async def _fill(self, client: Any, slug: str, data: dict) -> None:
         raw = json.loads(await client._get(f"api/recipes/{slug}"))  # noqa: SLF001
@@ -203,13 +235,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return await rezepte.recipe(call.data["rezept_id"], call.data.get("portionen"))
 
     async def uebertragen(call: ServiceCall) -> ServiceResponse:
-        return await rezepte.transfer(call.data["rezept_id"], call.data.get("mealie_id"))
+        return await rezepte.transfer(
+            call.data["rezept_id"],
+            call.data.get("mealie_id"),
+            call.data.get("portionen") or rezepte.portions(),
+            call.data["aktualisieren"],
+        )
 
     async def in_warenkorb(call: ServiceCall) -> ServiceResponse:
         if not (rid := rezepte.picnic_id(call.data)):
             return {"ergebnis": "nicht_verknuepft"}
         payload: dict[str, Any] = {"selling_group_id": rid}
-        if portions := call.data.get("portionen"):
+        if portions := call.data.get("portionen") or rezepte.portions():
             payload["portions"] = portions
         result = await rezepte.task("assign-selling-group-to-basket", payload)
         result = result if isinstance(result, dict) else {}
@@ -247,7 +284,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (
             "uebertragen",
             uebertragen,
-            {vol.Required("rezept_id"): cv.string, vol.Optional("mealie_id"): cv.string},
+            {
+                vol.Required("rezept_id"): cv.string,
+                vol.Optional("mealie_id"): cv.string,
+                vol.Optional("portionen"): portionen,
+                vol.Optional("aktualisieren", default=False): cv.boolean,
+            },
             SupportsResponse.OPTIONAL,
         ),
         ("in_warenkorb", in_warenkorb, {**welches, vol.Optional("portionen"): portionen}, SupportsResponse.OPTIONAL),

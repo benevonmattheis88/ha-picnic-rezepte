@@ -43,6 +43,14 @@
         "mealie_id": {
           "name": "Mealie-Rezept",
           "description": "Nummer des Rezepts in Mealie."
+        },
+        "portionen": {
+          "name": "Portionen",
+          "description": "Leer lassen für den Helfer input_number.picnic_portionen, sonst gilt das Original."
+        },
+        "aktualisieren": {
+          "name": "Aktualisieren",
+          "description": "Ein schon übertragenes Rezept neu schreiben. Eigene Änderungen daran gehen verloren."
         }
       }
     },

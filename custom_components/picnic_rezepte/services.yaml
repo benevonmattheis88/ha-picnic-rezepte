@@ -19,6 +19,14 @@ uebertragen:
     mealie_id:
       selector:
         text:
+    portionen:
+      selector:
+        number:
+          min: 1
+          max: 20
+    aktualisieren:
+      selector:
+        boolean:
 in_warenkorb:
   fields:
     rezept_id:
