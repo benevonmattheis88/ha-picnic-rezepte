@@ -1,0 +1,14 @@
+{
+  "domain": "picnic_rezepte",
+  "name": "Picnic-Rezepte",
+  "codeowners": ["@benevonmattheis88"],
+  "config_flow": true,
+  "dependencies": ["mealie", "picnic"],
+  "documentation": "https://github.com/benevonmattheis88/ha-picnic-rezepte",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/benevonmattheis88/ha-picnic-rezepte/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

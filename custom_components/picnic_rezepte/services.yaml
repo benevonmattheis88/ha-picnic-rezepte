@@ -1,0 +1,60 @@
+liste:
+rezept:
+  fields:
+    rezept_id:
+      required: true
+      selector:
+        text:
+    portionen:
+      selector:
+        number:
+          min: 1
+          max: 20
+uebertragen:
+  fields:
+    rezept_id:
+      required: true
+      selector:
+        text:
+    mealie_id:
+      selector:
+        text:
+in_warenkorb:
+  fields:
+    rezept_id:
+      selector:
+        text:
+    mealie_id:
+      selector:
+        text:
+    portionen:
+      selector:
+        number:
+          min: 1
+          max: 20
+aus_warenkorb:
+  fields:
+    rezept_id:
+      selector:
+        text:
+    mealie_id:
+      selector:
+        text:
+seite:
+  fields:
+    seite:
+      required: true
+      selector:
+        text:
+    ab:
+      selector:
+        number:
+          min: 0
+          max: 10000000
+          mode: box
+    zeichen:
+      selector:
+        number:
+          min: 1
+          max: 100000
+          mode: box

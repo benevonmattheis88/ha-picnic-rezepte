@@ -1,0 +1,100 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Picnic-Rezepte",
+        "description": "Liest Rezepte mit Herz aus Picnic und legt sie in Mealie an. Es werden die vorhandenen Anmeldungen von Picnic und Mealie benutzt. Bestellt wird nie."
+      }
+    },
+    "abort": {
+      "picnic_fehlt": "Bitte zuerst die Integration Picnic einrichten.",
+      "mealie_fehlt": "Bitte zuerst die Integration Mealie einrichten.",
+      "single_instance_allowed": "Picnic-Rezepte ist schon eingerichtet."
+    }
+  },
+  "services": {
+    "liste": {
+      "name": "Rezepte mit Herz anzeigen",
+      "description": "Listet die in der Picnic-App gespeicherten Rezepte.",
+      "fields": {}
+    },
+    "rezept": {
+      "name": "Rezept lesen",
+      "description": "Liest ein Rezept mit Zutaten und Schritten.",
+      "fields": {
+        "rezept_id": {
+          "name": "Picnic-Rezept",
+          "description": "Nummer des Rezepts bei Picnic."
+        },
+        "portionen": {
+          "name": "Portionen",
+          "description": "Leer lassen für die Portionszahl des Rezepts."
+        }
+      }
+    },
+    "uebertragen": {
+      "name": "Rezept nach Mealie übertragen",
+      "description": "Legt das Rezept in Mealie an. Vorhandene werden nur verknüpft.",
+      "fields": {
+        "rezept_id": {
+          "name": "Picnic-Rezept",
+          "description": "Nummer des Rezepts bei Picnic."
+        },
+        "mealie_id": {
+          "name": "Mealie-Rezept",
+          "description": "Nummer des Rezepts in Mealie."
+        }
+      }
+    },
+    "in_warenkorb": {
+      "name": "In den Picnic-Warenkorb",
+      "description": "Legt die Zutaten in den Warenkorb. Bestellt nicht.",
+      "fields": {
+        "rezept_id": {
+          "name": "Picnic-Rezept",
+          "description": "Nummer des Rezepts bei Picnic."
+        },
+        "mealie_id": {
+          "name": "Mealie-Rezept",
+          "description": "Nummer des Rezepts in Mealie."
+        },
+        "portionen": {
+          "name": "Portionen",
+          "description": "Leer lassen für die Portionszahl des Rezepts."
+        }
+      }
+    },
+    "aus_warenkorb": {
+      "name": "Aus dem Picnic-Warenkorb",
+      "description": "Nimmt das Rezept wieder aus dem Warenkorb.",
+      "fields": {
+        "rezept_id": {
+          "name": "Picnic-Rezept",
+          "description": "Nummer des Rezepts bei Picnic."
+        },
+        "mealie_id": {
+          "name": "Mealie-Rezept",
+          "description": "Nummer des Rezepts in Mealie."
+        }
+      }
+    },
+    "seite": {
+      "name": "Picnic-Rohdaten (Fehlersuche)",
+      "description": "Zeigt den Inhalt einer Picnic-Seite.",
+      "fields": {
+        "seite": {
+          "name": "Seite",
+          "description": "Name der Picnic-Seite."
+        },
+        "ab": {
+          "name": "Ab Zeichen",
+          "description": "Startpunkt im Text."
+        },
+        "zeichen": {
+          "name": "Anzahl Zeichen",
+          "description": "Länge des Ausschnitts."
+        }
+      }
+    }
+  }
+}
