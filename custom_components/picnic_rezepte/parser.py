@@ -228,7 +228,8 @@ def recipe(recipe_id: str, page: Any) -> dict:
     for step in _children(_component(by_id(page, "instructions-section"))):
         texts = [c for c in _children(step) if _is_text(c)]
         if len(texts) > 1:
-            schritte.append(clean(texts[1]["markdown"], keep_bold=True))
+            step_text = clean(texts[1]["markdown"], keep_bold=True)
+            schritte.append(re.sub(r"\*\*(.+?)\*\*", lambda m: f"**{m[1].strip()}**", step_text))
 
     hinweis = next(
         (clean(n["markdown"]) for n in walk(by_id(page, "instructions-portions-section")) if _is_text(n)), ""
@@ -250,11 +251,12 @@ def recipe(recipe_id: str, page: Any) -> dict:
 
 
 def ingredient_text(item: dict) -> str:
-    """Kurzer Zutatentext: benötigte Menge und Name, ohne Marke und Preis."""
-    need = item["benoetigt"].strip("() ")
-    need = re.sub(r"\s*(benötigt|nodig)$", "", need, flags=re.I).strip()
-    if not need and item["packung"]:
-        need = f"{item['anzahl']} × {item['packung']}"
+    """Kurzer Zutatentext: benötigte Menge und Name, ohne Marke, Packung und Preis."""
+    match = re.search(r"\(?(.+?)\s*(?:benötigt|nodig)\)?$", item["benoetigt"], re.I)
+    if match:
+        need = re.sub(r"(\d)\.(\d)", r"\1,\2", match[1].strip("( "))
+    else:  # sonst steht dort „nach Belieben“, ein Etikett wie „Vegan“ oder nichts
+        need = item["benoetigt"] if "belieben" in item["benoetigt"].lower() else ""
     return f"{need} {item['name'] or item['produkt']}".strip()
 
 

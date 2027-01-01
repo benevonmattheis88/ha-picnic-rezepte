@@ -49,7 +49,7 @@ PAGE = {
         ingredient("a-2", "s2", "Salz", "500 g", "nach Belieben"),
         {"type": "STATE_BOUNDARY", "id": "sellableContentState", "state": {"ingredientsState": [
             {"ingredientId": "a-2", "ingredientType": "CUPBOARD", "isAvailable": True}]}},
-        block("instructions-section", stack(text("Schritt 1"), text("**300 g Nudeln** kochen."))),
+        block("instructions-section", stack(text("Schritt 1"), text("**300 g Nudeln** mit ** 1 EL Salz** kochen."))),
     ]
 }
 
@@ -58,7 +58,7 @@ def test_recipe():
     r = p.recipe(RID, PAGE)
     assert (r["name"], r["portionen"], r["minuten"], r["bild"]) == ("Nudeln mit Brokkoli", 4, 20, "recipes/abc")
     assert r["beschreibung"] == "Schnell gemacht."
-    assert r["schritte"] == ["**300 g Nudeln** kochen."]
+    assert r["schritte"] == ["**300 g Nudeln** mit **1 EL Salz** kochen."]
     assert [p.ingredient_text(z) for z in r["zutaten"]] == ["300 g Mie Nudeln", "nach Belieben Salz"]
     assert [z["art"] for z in r["zutaten"]] == ["CORE", "CUPBOARD"]
     assert [z["vorausgewaehlt"] for z in r["zutaten"]] == [True, False]
@@ -73,3 +73,9 @@ def test_saved():
 def test_small():
     assert p.minutes("1 h 10 min") == 70 and p.minutes("15 + 25 min") == 40 and p.minutes("x") is None
     assert p.normalize("Käse-Rösti  mit Salat!") == p.normalize("käse rösti mit salat")
+
+
+def test_ingredient_text():
+    z = {"name": "Petersilie", "produkt": "s1", "packung": "40g", "anzahl": 1}
+    for need, text_ in (("(0.63 Bund benötigt)", "0,63 Bund Petersilie"), ("Vegan", "Petersilie"), ("", "Petersilie")):
+        assert p.ingredient_text({**z, "benoetigt": need}) == text_

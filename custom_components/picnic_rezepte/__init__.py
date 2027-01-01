@@ -105,6 +105,9 @@ class Rezepte:
             return {"ergebnis": "schon_da", "mealie_id": self.links[recipe_id]}
 
         data = await self.recipe(recipe_id)
+        # Picnic rechnet auf die Haushaltsgröße um (0,63 Bund). Für Mealie glatte Mengen nehmen.
+        if data["standard_portionen"] and data["portionen"] != data["standard_portionen"]:
+            data = await self.recipe(recipe_id, data["standard_portionen"])
         name = parser.normalize(data["name"])
         if same := next((r for r in existing if parser.normalize(r.name) == name), None):
             await self.link(recipe_id, same.recipe_id)
@@ -133,7 +136,9 @@ class Rezepte:
             else:
                 raw["totalTime"] = f"{data['minuten']} Minuten"
         raw["recipeIngredient"] = [
-            {"note": parser.ingredient_text(z), "quantity": 0} for z in data["zutaten"]
+            {"note": parser.ingredient_text(z), "quantity": 0}
+            for z in data["zutaten"]
+            if z["art"] != "COMPLEMENTARY"  # Nachtisch-Werbung, gehört nicht zum Gericht
         ]
         raw["recipeInstructions"] = [{"text": s, "ingredientReferences": []} for s in data["schritte"]]
         raw["extras"] = {**(raw.get("extras") or {}), "picnic_id": data["id"]}
@@ -167,14 +172,14 @@ class Rezepte:
             return False
         return True
 
-    def picnic_id(self, data: dict[str, Any]) -> str:
+    def picnic_id(self, data: dict[str, Any]) -> str | None:
         """Picnic-ID direkt oder über das verknüpfte Mealie-Rezept."""
         if rid := data.get("rezept_id"):
             return rid
         for rid, mealie_id in self.links.items():
             if mealie_id == data.get("mealie_id"):
                 return rid
-        raise ServiceValidationError("Dieses Gericht ist mit keinem Picnic-Rezept verknüpft")
+        return None
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -194,22 +199,25 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return await rezepte.transfer(call.data["rezept_id"], call.data.get("mealie_id"))
 
     async def in_warenkorb(call: ServiceCall) -> ServiceResponse:
-        rid = rezepte.picnic_id(call.data)
+        if not (rid := rezepte.picnic_id(call.data)):
+            return {"ergebnis": "nicht_verknuepft"}
         payload: dict[str, Any] = {"selling_group_id": rid}
         if portions := call.data.get("portionen"):
             payload["portions"] = portions
         result = await rezepte.task("assign-selling-group-to-basket", payload)
         result = result if isinstance(result, dict) else {}
         return {
+            "ergebnis": "im_warenkorb",
             "rezept_id": rid,
             "portionen": result.get("assignedNumberOfPortions"),
             "etwas_fehlt": result.get("anyUnavailableIngredient"),
         }
 
     async def aus_warenkorb(call: ServiceCall) -> ServiceResponse:
-        rid = rezepte.picnic_id(call.data)
+        if not (rid := rezepte.picnic_id(call.data)):
+            return {"ergebnis": "nicht_verknuepft"}
         await rezepte.task("remove-selling-group-from-basket", {"selling_group_id": rid})
-        return {"rezept_id": rid}
+        return {"ergebnis": "entfernt", "rezept_id": rid}
 
     async def seite(call: ServiceCall) -> ServiceResponse:
         text = json.dumps(await rezepte.page(call.data["seite"]), ensure_ascii=False)
