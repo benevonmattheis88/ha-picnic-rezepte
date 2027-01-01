@@ -26,7 +26,8 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-BILD = "https://storefront-prod.nl.picnicinternational.com/static/images/{}/1250x1250.png"
+# Am 2027-01-01 mit deutschem Konto geprüft: nur der Server .de liefert Rezeptfotos, .nl antwortet mit 403.
+BILD = "https://storefront-prod.de.picnicinternational.com/static/images/{}/1250x1250.png"
 KATEGORIE = "abstimm"
 
 
@@ -102,7 +103,13 @@ class Rezepte:
             await self.link(recipe_id, mealie_id)
             return {"ergebnis": "verknuepft", "mealie_id": mealie_id}
         if self.links.get(recipe_id) in ids:
-            return {"ergebnis": "schon_da", "mealie_id": self.links[recipe_id]}
+            vorhanden = next(r for r in existing if r.recipe_id == self.links[recipe_id])
+            antwort = {"ergebnis": "schon_da", "mealie_id": vorhanden.recipe_id}
+            if not vorhanden.image:  # Foto nachholen, falls es beim Anlegen nicht klappte
+                data = await self.recipe(recipe_id)
+                client = _client(self.hass, "mealie")
+                antwort["bild"] = await self._image(client, vorhanden.slug, data["bild"])
+            return antwort
 
         data = await self.recipe(recipe_id)
         # Picnic rechnet auf die Haushaltsgröße um (0,63 Bund). Für Mealie glatte Mengen nehmen.
